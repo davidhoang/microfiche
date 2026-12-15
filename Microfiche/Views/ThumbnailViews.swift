@@ -10,7 +10,7 @@ import SwiftUI
 // MARK: - Optimized Image Loading
 
 struct OptimizedAsyncImage: View {
-    let url: URL
+    let file: ImageFile
     let size: CGFloat
     var decodeSize: CGFloat? = nil
     var isResizing: Bool = false
@@ -19,6 +19,7 @@ struct OptimizedAsyncImage: View {
     @State private var isLoading = false
     @State private var hasError = false
     @State private var activeDecodeSize: CGFloat?
+    @State private var refreshGeneration: UInt = 0
     @State private var readiness: LibraryImageReadiness = .readable
 
     var body: some View {
@@ -44,14 +45,14 @@ struct OptimizedAsyncImage: View {
             syncActiveDecodeSize()
         }
         .task(id: cacheIdentity) {
-            refreshReadinessAndLoad()
+            await loadThumbnail()
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .microficheCloudItemDidBecomeReadable)
         ) { notification in
             guard MicroficheCloudItemNotification.path(from: notification)
-                == url.standardizedFileURL.path else { return }
-            refreshReadinessAndLoad()
+                == file.url.path else { return }
+            refreshGeneration &+= 1
         }
     }
 
@@ -60,7 +61,7 @@ struct OptimizedAsyncImage: View {
     }
 
     private var cacheIdentity: String {
-        "\(url.path)|\(Int(resolvedDecodeSize.rounded()))"
+        "\(file.id)|\(Int(resolvedDecodeSize.rounded()))|\(refreshGeneration)"
     }
 
     private var displayedReadiness: LibraryImageReadiness {
@@ -116,50 +117,27 @@ struct OptimizedAsyncImage: View {
         }
     }
 
-    private func refreshReadinessAndLoad() {
-        readiness = LibraryImageReadiness.resolving(url: url)
-        let requestSize = resolvedDecodeSize
-        if let cachedImage = ImageCache.shared.getImage(for: url, size: requestSize) {
-            image = cachedImage
-            hasError = false
-            isLoading = false
-            return
-        }
-        guard readiness.shouldDecodeImage else {
-            image = nil
+    private func loadThumbnail() async {
+        let cache = ImageCache.shared
+        let size = resolvedDecodeSize
+        if let cached = cache.getImage(for: file, size: size) {
+            image = cached
             isLoading = false
             hasError = false
             return
         }
-        loadImage()
-    }
-
-    private func loadImage() {
-        let requestSize = resolvedDecodeSize
-
-        if let cachedImage = ImageCache.shared.getImage(for: url, size: requestSize) {
-            image = cachedImage
-            hasError = false
-            isLoading = false
-            return
-        }
-
-        guard !isLoading else { return }
 
         isLoading = true
         hasError = false
-
-        ImageCache.shared.loadImage(for: url, size: requestSize) { loadedImage in
-            isLoading = false
-            readiness = LibraryImageReadiness.resolving(url: url)
-
-            if let loadedImage {
-                image = loadedImage
-                hasError = false
-            } else if image == nil {
-                hasError = true
-            }
+        let loaded = await cache.thumbnail(for: file, size: size) { status in
+            guard !Task.isCancelled else { return }
+            readiness = status
+            if !status.shouldDecodeImage { image = nil }
         }
+        guard !Task.isCancelled else { return }
+        image = loaded
+        isLoading = false
+        hasError = loaded == nil && readiness == .readable
     }
 }
 
@@ -196,7 +174,7 @@ struct FileThumbnailView: View {
             Color(NSColor.controlBackgroundColor)
 
             OptimizedAsyncImage(
-                url: file.url,
+                file: file,
                 size: size,
                 decodeSize: decodeSize,
                 isResizing: isResizing

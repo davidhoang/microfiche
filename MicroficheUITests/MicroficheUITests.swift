@@ -1000,6 +1000,39 @@ final class MicroficheUITests: XCTestCase {
     }
 
     @MainActor
+    func testWarmListThumbnailScrollPerformance() throws {
+        try measureWarmThumbnailScroll(in: "list")
+    }
+
+    @MainActor
+    func testWarmGridThumbnailScrollPerformance() throws {
+        try measureWarmThumbnailScroll(in: "grid")
+    }
+
+    @MainActor
+    private func measureWarmThumbnailScroll(in mode: String) throws {
+        guard #available(macOS 26, *) else { throw XCTSkip("Hitch metrics require macOS 26") }
+        let app = configuredApp(additionalArguments: ["--ui-testing-minimum-window"])
+        app.launch()
+        selectViewMode(mode, in: app)
+        let scroller = element("image.\(mode)", in: app)
+        let first = fixtureImage(1, in: app)
+        let last = fixtureImage(24, in: app)
+        func scrollRoundTrip() {
+            scroller.scroll(byDeltaX: 0, deltaY: -1800)
+            XCTAssertTrue(waitUntil(timeout: 4) { last.exists && last.isHittable })
+            scroller.scroll(byDeltaX: 0, deltaY: 1800)
+            XCTAssertTrue(waitUntil(timeout: 4) { first.exists && first.isHittable })
+        }
+        scrollRoundTrip()
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(metrics: [XCTHitchMetric(application: app)], options: options) {
+            scrollRoundTrip()
+        }
+    }
+
+    @MainActor
     func testLaunchPerformance() throws {
         if #available(macOS 10.15, iOS 13.0, tvOS 13.0, watchOS 7.0, *) {
             measure(metrics: [XCTApplicationLaunchMetric()]) {

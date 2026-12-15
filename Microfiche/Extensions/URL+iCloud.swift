@@ -136,12 +136,9 @@ struct SystemICloudItemDownloader: ICloudItemDownloading {
 actor ICloudItemDownloadCoordinator {
     static let shared = ICloudItemDownloadCoordinator()
 
-    private struct InFlightDownload {
-        let id: UUID
-        let task: Task<Void, Error>
-    }
-
-    private var downloads: [String: InFlightDownload] = [:]
+    // A download continues if its last visible caller leaves. Keep each waiter
+    // separate so cancelling a scrolled-off cell can resume it immediately.
+    private var waitersByPath: [String: [UUID: CheckedContinuation<Void, Error>]] = [:]
     private let downloader: any ICloudItemDownloading
     private let maxPollAttempts: Int
     private let pollInterval: Duration
@@ -162,72 +159,71 @@ actor ICloudItemDownloadCoordinator {
     }
 
     func prepareForReading(_ url: URL) async throws {
-        let initialState = downloader.state(for: url)
-        let isRetryingFailure: Bool
-        switch initialState {
-        case .local, .current:
-            return
-        case .failed:
-            isRetryingFailure = true
-        case .downloading, .notDownloaded:
-            isRetryingFailure = false
-        }
-
+        try Task.checkCancellation()
         let key = url.standardizedFileURL.path
-        let inFlight: InFlightDownload
-        if let existing = downloads[key] {
-            inFlight = existing
-        } else {
-            let downloader = self.downloader
-            let maxPollAttempts = self.maxPollAttempts
-            let pollInterval = self.pollInterval
-            let sleep = self.sleep
-            let downloadID = UUID()
-            let download = Task {
-                try downloader.requestDownload(for: url)
+        let waiterID = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                guard !Task.isCancelled else {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                if waitersByPath[key] != nil {
+                    waitersByPath[key]?[waiterID] = continuation
+                    return
+                }
 
-                for attempt in 0..<maxPollAttempts {
-                    try Task.checkCancellation()
-                    switch downloader.state(for: url) {
-                    case .local, .current:
-                        MicroficheCloudItemNotification.postReadable(url: url)
-                        return
-                    case .failed(let message):
-                        if isRetryingFailure, attempt == 0 {
-                            try await sleep(pollInterval)
-                            continue
+                let initialState = downloader.state(for: url)
+                switch initialState {
+                case .local, .current:
+                    continuation.resume()
+                case .notDownloaded, .downloading, .failed:
+                    waitersByPath[key] = [waiterID: continuation]
+                    Task {
+                        let result: Result<Void, Error>
+                        do {
+                            try await download(url, initialState: initialState)
+                            result = .success(())
+                        } catch {
+                            result = .failure(error)
                         }
-                        throw ICloudItemDownloadError.unavailable(message)
-                    case .downloading, .notDownloaded:
-                        try await sleep(pollInterval)
+                        if let waiters = waitersByPath.removeValue(forKey: key) {
+                            for waiter in waiters.values { waiter.resume(with: result) }
+                        }
                     }
                 }
-                throw ICloudItemDownloadError.timedOut
             }
-            inFlight = InFlightDownload(id: downloadID, task: download)
-            downloads[key] = inFlight
+        } onCancel: {
+            Task { await self.cancelWaiter(waiterID, for: key) }
         }
+        try Task.checkCancellation()
+    }
 
-        do {
-            try await inFlight.task.value
-            clearIfCurrent(key, id: inFlight.id)
+    private func cancelWaiter(_ waiterID: UUID, for key: String) {
+        waitersByPath[key]?.removeValue(forKey: waiterID)?.resume(throwing: CancellationError())
+    }
+
+    private func download(_ url: URL, initialState: ICloudItemState) async throws {
+        try downloader.requestDownload(for: url)
+        for attempt in 0..<maxPollAttempts {
             try Task.checkCancellation()
-        } catch is CancellationError {
-            if Task.isCancelled && !inFlight.task.isCancelled {
-                throw CancellationError()
+            switch downloader.state(for: url) {
+            case .local, .current:
+                MicroficheCloudItemNotification.postReadable(url: url)
+                return
+            case .failed(let message):
+                if case .failed = initialState, attempt == 0 {
+                    try await sleep(pollInterval)
+                    continue
+                }
+                throw ICloudItemDownloadError.unavailable(message)
+            case .downloading, .notDownloaded:
+                try await sleep(pollInterval)
             }
-            clearIfCurrent(key, id: inFlight.id)
-            throw CancellationError()
-        } catch {
-            clearIfCurrent(key, id: inFlight.id)
-            throw error
         }
+        throw ICloudItemDownloadError.timedOut
     }
 
-    private func clearIfCurrent(_ key: String, id: UUID) {
-        guard downloads[key]?.id == id else { return }
-        downloads[key] = nil
-    }
 }
 
 extension URL {
