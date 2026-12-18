@@ -2004,6 +2004,67 @@ final class MicroficheTests: XCTestCase {
         XCTAssertEqual(reloadedStorage.getImages(for: sheet.id).count, 2)
     }
 
+    func testReaddingOriginalRestoresMissingContactSheetCopy() throws {
+        let fileManager = FileManager.default
+        let testDirectory = fileManager.temporaryDirectory
+            .appendingPathComponent("microfiche-contact-sheet-recovery-\(UUID().uuidString)")
+        let sourceURL = testDirectory.appendingPathComponent("source.png")
+        let pngData = Data(base64Encoded:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        )!
+
+        try fileManager.createDirectory(at: testDirectory, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: testDirectory) }
+        try pngData.write(to: sourceURL)
+
+        let storage = ContactSheetStorage(baseDirectory: testDirectory, fileManager: fileManager)
+        let firstSheet = storage.createContactSheet(name: "First")
+        let secondSheet = storage.createContactSheet(name: "Second")
+        let imageID = try XCTUnwrap(storage.addImage(from: sourceURL, to: firstSheet.id))
+        let storedURL = try XCTUnwrap(storage.getImage(byID: imageID)?.storedURL)
+
+        for _ in 0..<2 {
+            try fileManager.removeItem(at: storedURL)
+            XCTAssertEqual(storage.addImage(from: sourceURL, to: firstSheet.id), imageID)
+            guard fileManager.fileExists(atPath: storedURL.path) else {
+                return XCTFail("Re-adding the original did not restore the stored copy")
+            }
+            XCTAssertEqual(try Data(contentsOf: storedURL), pngData)
+            XCTAssertEqual(storage.addImages(from: [sourceURL, storedURL], to: secondSheet.id), [imageID, imageID])
+        }
+
+        let reloaded = ContactSheetStorage(baseDirectory: testDirectory, fileManager: fileManager)
+        XCTAssertEqual(reloaded.contactSheets.map(\.imageIDs), [[imageID], [imageID]])
+        XCTAssertEqual(try Data(contentsOf: storedURL), pngData)
+    }
+
+    func testReaddingMissingOriginalDoesNotAttachBrokenCopyToAnotherSheet() throws {
+        let fileManager = FileManager.default
+        let testDirectory = fileManager.temporaryDirectory
+            .appendingPathComponent("microfiche-contact-sheet-unavailable-\(UUID().uuidString)")
+        let sourceURL = testDirectory.appendingPathComponent("source.png")
+
+        try fileManager.createDirectory(at: testDirectory, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: testDirectory) }
+        try Data([1]).write(to: sourceURL)
+
+        let storage = ContactSheetStorage(baseDirectory: testDirectory, fileManager: fileManager)
+        let firstSheet = storage.createContactSheet(name: "First")
+        let secondSheet = storage.createContactSheet(name: "Second")
+        let imageID = try XCTUnwrap(storage.addImage(from: sourceURL, to: firstSheet.id))
+        let storedURL = try XCTUnwrap(storage.getImage(byID: imageID)?.storedURL)
+        try fileManager.removeItem(at: sourceURL)
+        try fileManager.removeItem(at: storedURL)
+
+        XCTAssertTrue(storage.addImages(from: [sourceURL, storedURL], to: secondSheet.id).isEmpty)
+        XCTAssertEqual(storage.contactSheets.map(\.imageIDs), [[imageID], []])
+
+        try Data([2]).write(to: sourceURL)
+        XCTAssertEqual(storage.addImage(from: sourceURL, to: secondSheet.id), imageID)
+        XCTAssertEqual(try Data(contentsOf: storedURL), Data([2]))
+        XCTAssertEqual(storage.contactSheets.map(\.imageIDs), [[imageID], [imageID]])
+    }
+
     func testDraggingStoredContactSheetImageToAnotherSheetReusesItsRecord() throws {
         let fileManager = FileManager.default
         let testDirectory = fileManager.temporaryDirectory

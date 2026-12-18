@@ -89,7 +89,18 @@ class ContactSheetStorage: ObservableObject {
         for sourceURL in sourceURLs.map(\.standardizedFileURL) {
             guard seenPaths.insert(sourceURL.path).inserted else { continue }
 
-            if let existingID = existingImageID(for: sourceURL) {
+            if let existingID = existingImageID(for: sourceURL),
+               let existingImage = imageMap[existingID] {
+                if !fileManager.fileExists(atPath: existingImage.storedURL.path) {
+                    // Restore the shared copy at its existing URL so every sheet
+                    // that references the image keeps its place and identity.
+                    do {
+                        try fileManager.copyItem(at: sourceURL, to: existingImage.storedURL)
+                    } catch {
+                        print("Error restoring contact sheet image: \(error)")
+                        continue
+                    }
+                }
                 if !updatedContactSheet.imageIDs.contains(existingID) {
                     updatedContactSheet.addImage(existingID)
                     didChange = true
