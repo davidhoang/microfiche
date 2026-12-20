@@ -24,6 +24,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		23A1E1002DF7000100F4CC2 /* MicrofichePad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MicrofichePad.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2349E0B52DF65654000F4CC2 /* Microfiche.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Microfiche.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2349E0C32DF65655000F4CC2 /* MicroficheTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MicroficheTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2349E0CD2DF65655000F4CC2 /* MicroficheUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MicroficheUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -43,6 +44,11 @@
 		2349E0D02DF65655000F4CC2 /* MicroficheUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = MicroficheUITests;
+			sourceTree = "<group>";
+		};
+		23A1E1022DF7000100F4CC2 /* MicrofichePad */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MicrofichePad;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -69,6 +75,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		23A1E1042DF7000100F4CC2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -76,6 +89,7 @@
 			isa = PBXGroup;
 			children = (
 				2349E0B72DF65654000F4CC2 /* Microfiche */,
+				23A1E1022DF7000100F4CC2 /* MicrofichePad */,
 				2349E0C62DF65655000F4CC2 /* MicroficheTests */,
 				2349E0D02DF65655000F4CC2 /* MicroficheUITests */,
 				2349E0B62DF65654000F4CC2 /* Products */,
@@ -86,6 +100,7 @@
 			isa = PBXGroup;
 			children = (
 				2349E0B52DF65654000F4CC2 /* Microfiche.app */,
+				23A1E1002DF7000100F4CC2 /* MicrofichePad.app */,
 				2349E0C32DF65655000F4CC2 /* MicroficheTests.xctest */,
 				2349E0CD2DF65655000F4CC2 /* MicroficheUITests.xctest */,
 			);
@@ -163,6 +178,29 @@
 			productReference = 2349E0CD2DF65655000F4CC2 /* MicroficheUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		23A1E1012DF7000100F4CC2 /* MicrofichePad */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 23A1E1062DF7000100F4CC2 /* Build configuration list for PBXNativeTarget "MicrofichePad" */;
+			buildPhases = (
+				23A1E1032DF7000100F4CC2 /* Sources */,
+				23A1E1042DF7000100F4CC2 /* Frameworks */,
+				23A1E1052DF7000100F4CC2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				23A1E1022DF7000100F4CC2 /* MicrofichePad */,
+			);
+			name = MicrofichePad;
+			packageProductDependencies = (
+				23A1E1112DF7000100F4CC2 /* MicroficheCore */,
+			);
+			productName = MicrofichePad;
+			productReference = 23A1E1002DF7000100F4CC2 /* MicrofichePad.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -173,6 +211,9 @@
 				LastSwiftUpdateCheck = 1630;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					23A1E1012DF7000100F4CC2 = {
+						CreatedOnToolsVersion = 16.3;
+					};
 					2349E0B42DF65654000F4CC2 = {
 						CreatedOnToolsVersion = 16.3;
 					};
@@ -197,10 +238,14 @@
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2349E0B62DF65654000F4CC2 /* Products */;
+			packageReferences = (
+				23A1E1102DF7000100F4CC2 /* XCLocalSwiftPackageReference "MicroficheCore" */,
+			);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				2349E0B42DF65654000F4CC2 /* Microfiche */,
+				23A1E1012DF7000100F4CC2 /* MicrofichePad */,
 				2349E0C22DF65655000F4CC2 /* MicroficheTests */,
 				2349E0CC2DF65655000F4CC2 /* MicroficheUITests */,
 			);
@@ -229,6 +274,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		23A1E1052DF7000100F4CC2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -247,6 +299,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		2349E0C92DF65655000F4CC2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		23A1E1032DF7000100F4CC2 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -526,7 +585,79 @@
 			};
 			name = Release;
 		};
+		23A1E1072DF7000100F4CC2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Microfiche;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = davidhoang.MicrofichePad;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		23A1E1082DF7000100F4CC2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = HUBHJCD848;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Microfiche;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = davidhoang.MicrofichePad;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		23A1E1102DF7000100F4CC2 /* XCLocalSwiftPackageReference "MicroficheCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/MicroficheCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		23A1E1112DF7000100F4CC2 /* MicroficheCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MicroficheCore;
+			package = 23A1E1102DF7000100F4CC2 /* XCLocalSwiftPackageReference "MicroficheCore" */;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCConfigurationList section */
 		2349E0B02DF65654000F4CC2 /* Build configuration list for PBXProject "Microfiche" */ = {
@@ -561,6 +692,15 @@
 			buildConfigurations = (
 				2349E0DE2DF65655000F4CC2 /* Debug */,
 				2349E0DF2DF65655000F4CC2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		23A1E1062DF7000100F4CC2 /* Build configuration list for PBXNativeTarget "MicrofichePad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				23A1E1072DF7000100F4CC2 /* Debug */,
+				23A1E1082DF7000100F4CC2 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

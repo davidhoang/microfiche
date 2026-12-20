@@ -23,6 +23,10 @@ Microfiche is a native macOS image library for browsing folders in place. It lin
 
 Open `Microfiche.xcodeproj` in Xcode and run the **Microfiche** scheme on macOS.
 
+### iPad (preview)
+
+The **MicrofichePad** scheme is an early iPad slice: link one folder from Files, browse a grid in place, open detail with pinch-to-zoom, and inspect EXIF in a trailing inspector on regular width. Shared types and folder bookmarks live in the local Swift package `Packages/MicroficheCore`.
+
 Before changing user-visible behavior, read [TESTING.md](TESTING.md). A successful build verifies compilation only; interaction changes must also cover every affected state and transition, including repeated use without relaunching. Repository-wide contributor rules are in [AGENTS.md](AGENTS.md).
 
 Command-line verification with the Xcode beta toolchain used by this repository:
