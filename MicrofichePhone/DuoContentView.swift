@@ -9,11 +9,13 @@ struct DuoContentView: View {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   @State private var selectedImageID: UUID?
+  @State private var compactNavigationPath: [UUID] = []
   @State private var isInspectorPresented = false
   @State private var isFolderImporterPresented = false
   @State private var folderLinkIntent: FolderLinkIntent = .link
   @State private var thumbnailSize: CGFloat = 100
   @State private var columnVisibility = NavigationSplitViewVisibility.automatic
+  @State private var preferredCompactColumn = NavigationSplitViewColumn.sidebar
 
   private enum FolderLinkIntent {
     case link
@@ -26,7 +28,10 @@ struct DuoContentView: View {
   }
 
   var body: some View {
-    NavigationSplitView(columnVisibility: $columnVisibility) {
+    NavigationSplitView(
+      columnVisibility: $columnVisibility,
+      preferredCompactColumn: $preferredCompactColumn
+    ) {
       librarySidebar
         .navigationSplitViewColumnWidth(
           min: horizontalSizeClass == .compact ? 0 : 220,
@@ -43,17 +48,24 @@ struct DuoContentView: View {
       detailColumn
     }
     .navigationSplitViewStyle(.balanced)
-    .onChange(of: library.storage.linkedFolder?.id) { _, _ in
-      selectedImageID = nil
+    .onChange(of: library.storage.linkedFolder?.id) { _, newFolderID in
+      resetBrowsingState()
+      preferredCompactColumn = newFolderID == nil ? .sidebar : .content
     }
     .onChange(of: horizontalSizeClass) { _, newValue in
       thumbnailSize = newValue == .compact ? 96 : 112
       if newValue == .regular {
         isInspectorPresented = false
+        columnVisibility = .automatic
+        compactNavigationPath = []
+      } else if let selectedImageID {
+        compactNavigationPath = [selectedImageID]
       }
     }
     .onAppear {
       thumbnailSize = horizontalSizeClass == .compact ? 96 : 112
+      preferredCompactColumn =
+        library.storage.linkedFolder == nil ? .sidebar : .content
     }
     .fileImporter(
       isPresented: $isFolderImporterPresented,
@@ -70,10 +82,15 @@ struct DuoContentView: View {
     List {
       Section("Library") {
         if let folder = library.storage.linkedFolder {
-          Label(
-            folder.displayName,
-            systemImage: folder.isAvailable ? "folder" : "folder.badge.questionmark"
-          )
+          Button {
+            preferredCompactColumn = .content
+          } label: {
+            Label(
+              folder.displayName,
+              systemImage: folder.isAvailable ? "folder" : "folder.badge.questionmark"
+            )
+          }
+          .accessibilityLabel("Open \(folder.displayName) photos")
         } else {
           ContentUnavailableView(
             "No folder linked",
@@ -120,32 +137,42 @@ struct DuoContentView: View {
         systemImage: "photo",
         description: Text("This folder has no supported photos.")
       )
+    } else if horizontalSizeClass == .compact {
+      NavigationStack(path: $compactNavigationPath) {
+        photoGrid
+          .navigationDestination(for: UUID.self) { imageID in
+            if let file = library.images.first(where: { $0.id == imageID }) {
+              imageDetailScreen(for: file)
+            } else {
+              ContentUnavailableView("Image unavailable", systemImage: "photo")
+            }
+          }
+      }
     } else {
-      IPadGridView(
-        images: library.images,
-        selectedImageID: $selectedImageID,
-        thumbnailSize: thumbnailSize,
-        onOpenDetail: { id in
-          selectedImageID = id
-          if horizontalSizeClass == .compact {
-            columnVisibility = .detailOnly
-          }
+      photoGrid
+    }
+  }
+
+  private var photoGrid: some View {
+    IPadGridView(
+      images: library.images,
+      selectedImageID: $selectedImageID,
+      thumbnailSize: thumbnailSize,
+      onOpenDetail: openPhotoDetail
+    )
+    .navigationTitle(library.storage.linkedFolder?.displayName ?? "Photos")
+    .toolbar {
+      ToolbarItemGroup(placement: .principal) {
+        Slider(value: $thumbnailSize, in: 72 ... 160, step: 4)
+          .frame(maxWidth: horizontalSizeClass == .compact ? 140 : 180)
+      }
+      ToolbarItem(placement: .topBarTrailing) {
+        Button {
+          isInspectorPresented = true
+        } label: {
+          Label("Info", systemImage: "info.circle")
         }
-      )
-      .navigationTitle(library.storage.linkedFolder?.displayName ?? "Photos")
-      .toolbar {
-        ToolbarItemGroup(placement: .principal) {
-          Slider(value: $thumbnailSize, in: 72 ... 160, step: 4)
-            .frame(maxWidth: horizontalSizeClass == .compact ? 140 : 180)
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-          Button {
-            isInspectorPresented = true
-          } label: {
-            Label("Info", systemImage: "info.circle")
-          }
-          .disabled(selectedImage == nil)
-        }
+        .disabled(selectedImage == nil)
       }
     }
   }
@@ -153,27 +180,7 @@ struct DuoContentView: View {
   @ViewBuilder
   private var detailColumn: some View {
     if let selectedImage {
-      IPadImageDetailView(file: selectedImage)
-        .modifier(
-          DuoInspectorPresentation(
-            horizontalSizeClass: horizontalSizeClass,
-            isInspectorPresented: $isInspectorPresented,
-            selectedImage: selectedImage
-          )
-        )
-        .sheet(isPresented: compactInspectorBinding) {
-          NavigationStack {
-            IPadInspectorView(file: selectedImage)
-              .navigationTitle("Info")
-              .navigationBarTitleDisplayMode(.inline)
-              .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                  Button("Done") { isInspectorPresented = false }
-                }
-              }
-          }
-          .presentationDetents([.medium, .large])
-        }
+      imageDetailScreen(for: selectedImage)
     } else {
       ContentUnavailableView(
         "Select a photo",
@@ -187,11 +194,51 @@ struct DuoContentView: View {
     }
   }
 
-  private var compactInspectorBinding: Binding<Bool> {
+  private func imageDetailScreen(for file: ImageFile) -> some View {
+    IPadImageDetailView(file: file)
+      .modifier(
+        DuoInspectorPresentation(
+          horizontalSizeClass: horizontalSizeClass,
+          isInspectorPresented: $isInspectorPresented,
+          selectedImage: file
+        )
+      )
+      .sheet(isPresented: compactInspectorBinding(for: file)) {
+        NavigationStack {
+          IPadInspectorView(file: file)
+            .navigationTitle("Info")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+              ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { isInspectorPresented = false }
+              }
+            }
+        }
+        .presentationDetents([.medium, .large])
+      }
+  }
+
+  private func compactInspectorBinding(for file: ImageFile) -> Binding<Bool> {
     Binding(
-      get: { horizontalSizeClass == .compact && isInspectorPresented },
+      get: {
+        horizontalSizeClass == .compact
+          && isInspectorPresented
+          && selectedImageID == file.id
+      },
       set: { isInspectorPresented = $0 }
     )
+  }
+
+  private func openPhotoDetail(_ id: UUID) {
+    selectedImageID = id
+    if horizontalSizeClass == .compact {
+      compactNavigationPath.append(id)
+    }
+  }
+
+  private func resetBrowsingState() {
+    selectedImageID = nil
+    compactNavigationPath = []
   }
 
   private func linkImportedFolder(_ url: URL) {
