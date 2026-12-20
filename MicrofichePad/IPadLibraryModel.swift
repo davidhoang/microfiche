@@ -11,6 +11,7 @@ final class IPadLibraryModel: ObservableObject {
 
   private var storageObservation: AnyCancellable?
   private var indexedFolderID: UUID?
+  private var rescanGeneration = 0
 
   init() {
     isScanning = storage.resolvedFolderURL != nil
@@ -23,7 +24,11 @@ final class IPadLibraryModel: ObservableObject {
   }
 
   func rescan() async {
+    rescanGeneration += 1
+    let generation = rescanGeneration
+
     guard let root = storage.resolvedFolderURL else {
+      guard generation == rescanGeneration else { return }
       images = []
       indexedFolderID = nil
       isScanning = false
@@ -31,25 +36,25 @@ final class IPadLibraryModel: ObservableObject {
     }
 
     let folderID = storage.linkedFolder?.id
-    let shouldShowSpinner = images.isEmpty || indexedFolderID != folderID
-    if shouldShowSpinner {
-      isScanning = true
+    let folderChanged = indexedFolderID != folderID
+    if folderChanged {
+      images = []
     }
-    defer {
-      if shouldShowSpinner {
-        isScanning = false
-      }
-    }
+    isScanning = true
 
     let entries = await Task.detached(priority: .userInitiated) {
       LibraryIndexScanner.scan(root: root)
     }.value
+
+    guard generation == rescanGeneration else { return }
+    guard storage.linkedFolder?.id == folderID else { return }
 
     let sorted = entries
       .map(\.imageFile)
       .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     images = sorted
     indexedFolderID = folderID
+    isScanning = false
   }
 
   func adoptLinkedFolder(_ url: URL) {

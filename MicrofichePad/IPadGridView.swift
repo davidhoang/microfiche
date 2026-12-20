@@ -78,6 +78,7 @@ private struct IPadThumbnailCell: View {
       let thumbnail = await Task.detached(priority: .utility) {
         PlatformImageFactory.thumbnail(from: file.url, maxPixelSize: size * 2)
       }.value
+      guard !Task.isCancelled else { return }
       loadState = thumbnail.map { .loaded($0) } ?? .failed
     }
     .accessibilityLabel(file.name)

@@ -34,6 +34,11 @@ struct IPadContentView: View {
     .onChange(of: library.storage.linkedFolder?.id) { _, _ in
       resetBrowsingState()
     }
+    .onChange(of: horizontalSizeClass) { _, newValue in
+      if newValue == .regular {
+        isInspectorSheetPresented = false
+      }
+    }
     .fileImporter(
       isPresented: $isFolderImporterPresented,
       allowedContentTypes: [.folder],
@@ -93,7 +98,7 @@ struct IPadContentView: View {
         systemImage: "photo.on.rectangle.angled",
         description: Text("Microfiche reads your photos where they already live.")
       )
-    } else if library.isScanning, library.images.isEmpty {
+    } else if library.isScanning {
       ProgressView("Indexing photos…")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if library.images.isEmpty {
@@ -135,11 +140,12 @@ struct IPadContentView: View {
         }
         .modifier(
           IPadInspectorPresentation(
+            horizontalSizeClass: horizontalSizeClass,
             isInspectorColumnPresented: $isInspectorColumnPresented,
             selectedImage: selectedImage
           )
         )
-        .sheet(isPresented: $isInspectorSheetPresented) {
+        .sheet(isPresented: compactInspectorSheetBinding) {
           NavigationStack {
             IPadInspectorView(file: selectedImage)
               .navigationTitle("Info")
@@ -156,6 +162,15 @@ struct IPadContentView: View {
         }
       }
     }
+  }
+
+  private var compactInspectorSheetBinding: Binding<Bool> {
+    Binding(
+      get: {
+        horizontalSizeClass == .compact && isInspectorSheetPresented
+      },
+      set: { isInspectorSheetPresented = $0 }
+    )
   }
 
   private func toggleInspector() {
