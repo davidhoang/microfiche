@@ -166,20 +166,22 @@ struct DuoContentView: View {
         Slider(value: $thumbnailSize, in: 72 ... 160, step: 4)
           .frame(maxWidth: horizontalSizeClass == .compact ? 140 : 180)
       }
-      ToolbarItem(placement: .topBarTrailing) {
-        Button {
-          isInspectorPresented = true
-        } label: {
-          Label("Info", systemImage: "info.circle")
+      if horizontalSizeClass == .regular {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button {
+            isInspectorPresented = true
+          } label: {
+            Label("Info", systemImage: "info.circle")
+          }
+          .disabled(selectedImage == nil)
         }
-        .disabled(selectedImage == nil)
       }
     }
   }
 
   @ViewBuilder
   private var detailColumn: some View {
-    if let selectedImage {
+    if horizontalSizeClass == .regular, let selectedImage {
       imageDetailScreen(for: selectedImage)
     } else {
       ContentUnavailableView(
@@ -203,7 +205,18 @@ struct DuoContentView: View {
           selectedImage: file
         )
       )
-      .sheet(isPresented: compactInspectorBinding(for: file)) {
+      .toolbar {
+        if horizontalSizeClass == .compact {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button {
+              isInspectorPresented = true
+            } label: {
+              Label("Info", systemImage: "info.circle")
+            }
+          }
+        }
+      }
+      .sheet(isPresented: compactInspectorSheetBinding) {
         NavigationStack {
           IPadInspectorView(file: file)
             .navigationTitle("Info")
@@ -218,13 +231,9 @@ struct DuoContentView: View {
       }
   }
 
-  private func compactInspectorBinding(for file: ImageFile) -> Binding<Bool> {
+  private var compactInspectorSheetBinding: Binding<Bool> {
     Binding(
-      get: {
-        horizontalSizeClass == .compact
-          && isInspectorPresented
-          && selectedImageID == file.id
-      },
+      get: { horizontalSizeClass == .compact && isInspectorPresented },
       set: { isInspectorPresented = $0 }
     )
   }
