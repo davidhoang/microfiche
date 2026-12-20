@@ -13,6 +13,21 @@ public typealias PlatformImage = UIImage
 public enum PlatformImageFactory {
   /// Downsampled thumbnail without loading the full image into memory.
   public static func thumbnail(from url: URL, maxPixelSize: CGFloat) -> PlatformImage? {
+    orientedCGImage(from: url, maxPixelSize: maxPixelSize).map(platformImage(cgImage:))
+  }
+
+  /// Full-resolution load that respects EXIF orientation.
+  public static func load(from url: URL) -> PlatformImage? {
+    orientedCGImage(from: url, maxPixelSize: 16_384).map(platformImage(cgImage:))
+  }
+
+  public static func load(from url: URL) async -> PlatformImage? {
+    await Task.detached(priority: .userInitiated) {
+      load(from: url)
+    }.value
+  }
+
+  private static func orientedCGImage(from url: URL, maxPixelSize: CGFloat) -> CGImage? {
     guard let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil) else {
       return nil
     }
@@ -24,24 +39,7 @@ public enum PlatformImageFactory {
       kCGImageSourceShouldCache: false,
     ]
 
-    guard let cgImage = CGImageSourceCreateThumbnailAtIndex(
-      imageSource,
-      0,
-      options as CFDictionary
-    ) else {
-      return nil
-    }
-
-    return platformImage(cgImage: cgImage)
-  }
-
-  public static func load(from url: URL) -> PlatformImage? {
-    guard let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil),
-      let cgImage = CGImageSourceCreateImageAtIndex(imageSource, 0, nil)
-    else {
-      return nil
-    }
-    return platformImage(cgImage: cgImage)
+    return CGImageSourceCreateThumbnailAtIndex(imageSource, 0, options as CFDictionary)
   }
 
   private static func platformImage(cgImage: CGImage) -> PlatformImage {

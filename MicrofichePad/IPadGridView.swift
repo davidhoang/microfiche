@@ -36,12 +36,18 @@ struct IPadGridView: View {
   }
 }
 
+private enum ThumbnailLoadState {
+  case loading
+  case loaded(PlatformImage)
+  case failed
+}
+
 private struct IPadThumbnailCell: View {
   let file: ImageFile
   let size: CGFloat
   let isSelected: Bool
 
-  @State private var thumbnail: PlatformImage?
+  @State private var loadState: ThumbnailLoadState = .loading
 
   var body: some View {
     ZStack {
@@ -49,22 +55,30 @@ private struct IPadThumbnailCell: View {
         .fill(Color(uiColor: .secondarySystemBackground))
         .frame(width: size, height: size)
 
-      if let thumbnail {
+      switch loadState {
+      case .loaded(let thumbnail):
         Image(platformImage: thumbnail)
           .resizable()
           .scaledToFill()
           .frame(width: size, height: size)
           .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-      } else {
+      case .loading:
         ProgressView()
+      case .failed:
+        Image(systemName: "photo")
+          .foregroundStyle(.secondary)
       }
     }
     .overlay {
       RoundedRectangle(cornerRadius: 10, style: .continuous)
         .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 3)
     }
-    .task(id: file.id) {
-      thumbnail = PlatformImageFactory.thumbnail(from: file.url, maxPixelSize: size * 2)
+    .task(id: "\(file.id.uuidString)|\(Int(size))") {
+      loadState = .loading
+      let thumbnail = await Task.detached(priority: .utility) {
+        PlatformImageFactory.thumbnail(from: file.url, maxPixelSize: size * 2)
+      }.value
+      loadState = thumbnail.map { .loaded($0) } ?? .failed
     }
     .accessibilityLabel(file.name)
   }

@@ -2,14 +2,21 @@ import MicroficheCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+private enum FolderLinkIntent {
+  case link
+  case replace
+}
+
 struct IPadContentView: View {
   @EnvironmentObject private var library: IPadLibraryModel
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   @State private var selectedImageID: UUID?
   @State private var navigationPath: [UUID] = []
-  @State private var isInspectorPresented = true
+  @State private var isInspectorColumnPresented = true
+  @State private var isInspectorSheetPresented = false
   @State private var isFolderImporterPresented = false
+  @State private var folderLinkIntent: FolderLinkIntent = .link
   @State private var thumbnailSize: CGFloat = 120
 
   private var selectedImage: ImageFile? {
@@ -24,6 +31,9 @@ struct IPadContentView: View {
       detailColumn
     }
     .navigationSplitViewStyle(.balanced)
+    .onChange(of: library.storage.linkedFolder?.id) { _, _ in
+      resetBrowsingState()
+    }
     .fileImporter(
       isPresented: $isFolderImporterPresented,
       allowedContentTypes: [.folder],
@@ -59,6 +69,7 @@ struct IPadContentView: View {
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
         Button("Link Folder", systemImage: "folder.badge.plus") {
+          folderLinkIntent = .link
           isFolderImporterPresented = true
         }
         .disabled(library.storage.linkedFolder != nil)
@@ -66,7 +77,7 @@ struct IPadContentView: View {
       if library.storage.linkedFolder != nil {
         ToolbarItem(placement: .automatic) {
           Button("Replace Folder", systemImage: "arrow.triangle.2.circlepath") {
-            library.storage.clearLinkedFolder()
+            folderLinkIntent = .replace
             isFolderImporterPresented = true
           }
         }
@@ -82,7 +93,7 @@ struct IPadContentView: View {
         systemImage: "photo.on.rectangle.angled",
         description: Text("Microfiche reads your photos where they already live.")
       )
-    } else if library.isScanning {
+    } else if library.isScanning, library.images.isEmpty {
       ProgressView("Indexing photos…")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if library.images.isEmpty {
@@ -116,7 +127,7 @@ struct IPadContentView: View {
           }
           ToolbarItem(placement: .topBarTrailing) {
             Button {
-              isInspectorPresented.toggle()
+              toggleInspector()
             } label: {
               Label("Info", systemImage: "sidebar.right")
             }
@@ -124,12 +135,11 @@ struct IPadContentView: View {
         }
         .modifier(
           IPadInspectorPresentation(
-            horizontalSizeClass: horizontalSizeClass,
-            isInspectorPresented: $isInspectorPresented,
+            isInspectorColumnPresented: $isInspectorColumnPresented,
             selectedImage: selectedImage
           )
         )
-        .sheet(isPresented: inspectorSheetBinding) {
+        .sheet(isPresented: $isInspectorSheetPresented) {
           NavigationStack {
             IPadInspectorView(file: selectedImage)
               .navigationTitle("Info")
@@ -137,7 +147,7 @@ struct IPadContentView: View {
               .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                   Button("Done") {
-                    isInspectorPresented = false
+                    isInspectorSheetPresented = false
                   }
                 }
               }
@@ -148,11 +158,17 @@ struct IPadContentView: View {
     }
   }
 
-  private var inspectorSheetBinding: Binding<Bool> {
-    Binding(
-      get: { horizontalSizeClass == .compact && isInspectorPresented },
-      set: { isInspectorPresented = $0 }
-    )
+  private func toggleInspector() {
+    if horizontalSizeClass == .compact {
+      isInspectorSheetPresented.toggle()
+    } else {
+      isInspectorColumnPresented.toggle()
+    }
+  }
+
+  private func resetBrowsingState() {
+    selectedImageID = nil
+    navigationPath = []
   }
 
   private func linkImportedFolder(_ url: URL) {
@@ -162,6 +178,7 @@ struct IPadContentView: View {
         url.stopAccessingSecurityScopedResource()
       }
     }
+    _ = folderLinkIntent
     library.adoptLinkedFolder(url)
   }
 }

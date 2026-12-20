@@ -45,7 +45,7 @@ public final class IPadLibraryStorage: ObservableObject {
     )
 
     load()
-    refreshLocation()
+    refreshLocation(saveAfterRefresh: true)
   }
 
   deinit {
@@ -106,45 +106,61 @@ public final class IPadLibraryStorage: ObservableObject {
     }
 
     var isStale = false
-    let resolvedURL = try? URL(
+    guard let resolvedURL = try? URL(
       resolvingBookmarkData: record.bookmark,
       options: [],
       relativeTo: nil,
       bookmarkDataIsStale: &isStale
-    )
+    ) else {
+      linkedFolder = LinkedLibraryFolder(
+        id: record.id,
+        name: record.name,
+        originalPath: record.originalPath,
+        addedAt: record.addedAt,
+        resolvedURL: nil
+      )
+      return
+    }
 
-    let availableURL: URL? = {
-      guard let resolvedURL else { return nil }
-      var isDirectory: ObjCBool = false
-      guard fileManager.fileExists(atPath: resolvedURL.path, isDirectory: &isDirectory),
-        isDirectory.boolValue
-      else {
-        return nil
-      }
-      return resolvedURL
-    }()
-
-    if let availableURL {
-      if activeSecurityScopedURL == nil {
-        _ = availableURL.startAccessingSecurityScopedResource()
-        activeSecurityScopedURL = availableURL
-      }
-      if isStale,
-        let refreshedBookmark = try? availableURL.bookmarkData(
-          options: [],
-          includingResourceValuesForKeys: nil,
-          relativeTo: nil
-        )
-      {
-        record.bookmark = refreshedBookmark
-        folderRecord = record
-        if saveAfterRefresh {
-          save()
-        }
-      }
-    } else if let oldURL = activeSecurityScopedURL {
+    if let oldURL = activeSecurityScopedURL, oldURL != resolvedURL {
       oldURL.stopAccessingSecurityScopedResource()
       activeSecurityScopedURL = nil
+    }
+
+    var availableURL: URL?
+    let startedAccess = resolvedURL.startAccessingSecurityScopedResource()
+    if startedAccess {
+      activeSecurityScopedURL = resolvedURL
+    }
+
+    if activeSecurityScopedURL == resolvedURL {
+      var isDirectory: ObjCBool = false
+      if fileManager.fileExists(atPath: resolvedURL.path, isDirectory: &isDirectory),
+        isDirectory.boolValue
+      {
+        availableURL = resolvedURL
+      }
+    }
+
+    if availableURL == nil, startedAccess {
+      resolvedURL.stopAccessingSecurityScopedResource()
+      if activeSecurityScopedURL == resolvedURL {
+        activeSecurityScopedURL = nil
+      }
+    }
+
+    var didRefreshBookmark = false
+    if isStale,
+      let availableURL,
+      let refreshedBookmark = try? availableURL.bookmarkData(
+        options: [],
+        includingResourceValuesForKeys: nil,
+        relativeTo: nil
+      )
+    {
+      record.bookmark = refreshedBookmark
+      folderRecord = record
+      didRefreshBookmark = true
     }
 
     linkedFolder = LinkedLibraryFolder(
@@ -155,7 +171,7 @@ public final class IPadLibraryStorage: ObservableObject {
       resolvedURL: availableURL
     )
 
-    if saveAfterRefresh, !isStale {
+    if didRefreshBookmark || saveAfterRefresh {
       save()
     }
   }

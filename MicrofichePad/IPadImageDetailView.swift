@@ -1,10 +1,16 @@
 import MicroficheCore
 import SwiftUI
 
+private enum DetailImageLoadState {
+  case loading
+  case loaded(PlatformImage)
+  case failed
+}
+
 struct IPadImageDetailView: View {
   let file: ImageFile
 
-  @State private var image: PlatformImage?
+  @State private var loadState: DetailImageLoadState = .loading
   @State private var zoomScale: CGFloat = 1
   @State private var lastZoomScale: CGFloat = 1
   @State private var contentOffset: CGSize = .zero
@@ -16,17 +22,26 @@ struct IPadImageDetailView: View {
         Color(uiColor: .systemBackground)
           .ignoresSafeArea()
 
-        if let image {
+        switch loadState {
+        case .loaded(let image):
           zoomableImage(image, in: geometry.size)
-        } else {
+        case .loading:
           ProgressView()
+        case .failed:
+          ContentUnavailableView("Unable to load image", systemImage: "photo")
         }
       }
     }
     .navigationTitle(file.name)
     .navigationBarTitleDisplayMode(.inline)
-    .task {
-      image = PlatformImageFactory.load(from: file.url)
+    .task(id: file.id) {
+      loadState = .loading
+      zoomScale = 1
+      lastZoomScale = 1
+      contentOffset = .zero
+      lastDragOffset = .zero
+      let loaded = await PlatformImageFactory.load(from: file.url)
+      loadState = loaded.map { .loaded($0) } ?? .failed
     }
   }
 
@@ -76,11 +91,7 @@ struct IPadImageDetailView: View {
   }
 
   private func fittedSize(for platformImage: PlatformImage, in container: CGSize) -> CGSize {
-    #if canImport(UIKit)
     let pixelSize = platformImage.size
-    #elseif canImport(AppKit)
-    let pixelSize = platformImage.size
-    #endif
     guard pixelSize.width > 0, pixelSize.height > 0 else {
       return CGSize(width: container.width, height: container.height)
     }

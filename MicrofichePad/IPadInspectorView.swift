@@ -64,6 +64,7 @@ struct IPadInspectorView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .task(id: file.id) {
+      metadata = nil
       metadata = PhotoMetadataReader.read(from: file.url)
     }
   }
