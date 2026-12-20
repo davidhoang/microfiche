@@ -8,7 +8,7 @@ private enum FolderLinkIntent {
 }
 
 struct IPadContentView: View {
-  @EnvironmentObject private var library: IPadLibraryModel
+  @EnvironmentObject private var library: MobileLibraryModel
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   @State private var selectedImageID: UUID?
