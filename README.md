@@ -27,6 +27,10 @@ Open `Microfiche.xcodeproj` in Xcode and run the **Microfiche** scheme on macOS.
 
 The **MicrofichePad** scheme is an early iPad slice: link one folder from Files, browse a grid in place, open detail with pinch-to-zoom, and inspect EXIF in a trailing inspector on regular width. Shared types and folder bookmarks live in the local Swift package `Packages/MicroficheCore`.
 
+### iPhone Duo (preview)
+
+The **MicrofichePhone** scheme targets iPhone Duo using size classes (compact outer display, regular inner): library sidebar, photo grid, and detail column expand together when space allows, following Apple’s [Designing for iPhone Duo](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo) guidance. Grid, detail, and indexer code is shared in `MicroficheMobile/`.
+
 Before changing user-visible behavior, read [TESTING.md](TESTING.md). A successful build verifies compilation only; interaction changes must also cover every affected state and transition, including repeated use without relaunching. Repository-wide contributor rules are in [AGENTS.md](AGENTS.md).
 
 Command-line verification with the Xcode beta toolchain used by this repository:

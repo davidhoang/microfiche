@@ -1,10 +1,15 @@
 import Combine
 import Foundation
 
-/// Security-scoped folder bookmarks for iPad. v1: at most one linked folder.
+/// Security-scoped folder bookmarks for iOS. v1: at most one linked folder.
 @MainActor
 public final class IPadLibraryStorage: ObservableObject {
-  public static let shared = IPadLibraryStorage()
+  public static let shared = IPadLibraryStorage(
+    applicationSupportSubdirectory: "MicrofichePad"
+  )
+  public static let phoneShared = IPadLibraryStorage(
+    applicationSupportSubdirectory: "MicrofichePhone"
+  )
 
   @Published public private(set) var linkedFolder: LinkedLibraryFolder?
 
@@ -22,6 +27,7 @@ public final class IPadLibraryStorage: ObservableObject {
   private var activeSecurityScopedURL: URL?
 
   public init(
+    applicationSupportSubdirectory: String = "MicrofichePad",
     persistenceURL customPersistenceURL: URL? = nil,
     fileManager: FileManager = .default
   ) {
@@ -32,7 +38,7 @@ public final class IPadLibraryStorage: ObservableObject {
       in: .userDomainMask
     ).first!
     let libraryDirectory = applicationSupport.appendingPathComponent(
-      "MicrofichePad",
+      applicationSupportSubdirectory,
       isDirectory: true
     )
     persistenceURL =

@@ -3,17 +3,18 @@ import Foundation
 import MicroficheCore
 
 @MainActor
-final class IPadLibraryModel: ObservableObject {
+final class MobileLibraryModel: ObservableObject {
   @Published private(set) var images: [ImageFile] = []
   @Published private(set) var isScanning: Bool
 
-  let storage = IPadLibraryStorage.shared
+  let storage: IPadLibraryStorage
 
   private var storageObservation: AnyCancellable?
   private var indexedFolderID: UUID?
   private var rescanGeneration = 0
 
-  init() {
+  init(storage: IPadLibraryStorage) {
+    self.storage = storage
     isScanning = storage.resolvedFolderURL != nil
     storageObservation = storage.$linkedFolder
       .removeDuplicates()
@@ -65,3 +66,5 @@ final class IPadLibraryModel: ObservableObject {
     }
   }
 }
+
+typealias IPadLibraryModel = MobileLibraryModel
