@@ -10,6 +10,7 @@ final class MobileLibraryModel: ObservableObject {
   let storage: IPadLibraryStorage
 
   private var storageObservation: AnyCancellable?
+  private var storageChangeForwarding: AnyCancellable?
   private var indexedFolderID: UUID?
   private var rescanGeneration = 0
 
@@ -22,6 +23,20 @@ final class MobileLibraryModel: ObservableObject {
       .sink { [weak self] _ in
         Task { await self?.rescan() }
       }
+    // Views read folder availability through `storage`, so republish its
+    // changes; otherwise a status change would wait for the next rescan.
+    storageChangeForwarding = storage.objectWillChange
+      .sink { [weak self] _ in
+        self?.objectWillChange.send()
+      }
+  }
+
+  var browsingPhase: LibraryBrowsingPhase {
+    LibraryBrowsingPhase.resolve(
+      linkedFolder: storage.linkedFolder,
+      isScanning: isScanning,
+      imageCount: images.count
+    )
   }
 
   func rescan() async {
@@ -58,12 +73,33 @@ final class MobileLibraryModel: ObservableObject {
     isScanning = false
   }
 
+  /// Links a folder returned by the Files picker, replacing any current folder.
+  func linkImportedFolder(_ url: URL) {
+    let accessed = url.startAccessingSecurityScopedResource()
+    defer {
+      if accessed {
+        url.stopAccessingSecurityScopedResource()
+      }
+    }
+    adoptLinkedFolder(url)
+  }
+
   func adoptLinkedFolder(_ url: URL) {
     do {
       try storage.setLinkedFolder(url)
     } catch {
       print("Unable to link folder: \(error)")
     }
+  }
+
+  /// Unlinks the folder without touching any files, like Remove Folder on Mac.
+  func removeLinkedFolder() {
+    storage.clearLinkedFolder()
+  }
+
+  /// Re-resolves an unavailable folder, like Try Again on Mac.
+  func retryLinkedFolder() {
+    storage.refreshLocation(saveAfterRefresh: true)
   }
 }
 

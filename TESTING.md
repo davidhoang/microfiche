@@ -133,6 +133,17 @@ Treat a green **core** UI job as the automated bar for PCD-26. Inspect the
 **full suite** job when adding new UI tests or after macOS runner changes; fix
 regressions there before promoting cases into the core list.
 
+Two more jobs cover the iPad and iPhone apps. Both fail the CI run on error;
+whether they block merge depends on the repository's required status checks.
+
+| Job | Scope |
+| --- | --- |
+| **MicroficheCore package tests** | `swift test` for the shared package, including the photo viewport, inspector presentation, and library browsing state used by iPad and iPhone |
+| **Build (MicrofichePad / MicrofichePhone)** | Compile-only build of each iOS scheme for a generic iOS device, unsigned |
+
+The iOS build jobs prove compilation only. They do not launch the apps or
+exercise any of the states in the iPad and iPhone matrix below.
+
 ## Detail photo zoom and pan
 
 The detail view starts in Fit mode. Fit preserves aspect ratio without enlarging
@@ -164,6 +175,66 @@ Retina displays, VoiceOver scroll actions, light/dark appearance, Reduce Motion,
 real iCloud download/failure/retry/cancellation, and large camera originals.
 These require native validation; a Linux geometry check does not verify SwiftUI,
 ImageIO decoding, or rendered loading/recovery states.
+
+## iPad and iPhone (MicroficheMobile)
+
+`MicrofichePad` and `MicrofichePhone` share their sidebar, grid, detail,
+inspector, and library model through `MicroficheMobile/`. Platform-neutral
+state lives in `Packages/MicroficheCore` so it can be tested without a
+simulator. The [Cross-Platform Consistency](design.md#cross-platform-consistency-mac-ipad-iphone)
+table in `design.md` lists what must match the Mac app; check it before changing
+copy, controls, or inspector behavior on any platform.
+
+### Commands
+
+Run the shared package tests (macOS, or any platform with a Swift 6 toolchain
+for the Foundation-only state types):
+
+```sh
+swift test --package-path Packages/MicroficheCore
+```
+
+Build each iOS app:
+
+```sh
+for scheme in MicrofichePad MicrofichePhone; do
+  DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
+    xcodebuild -project Microfiche.xcodeproj \
+    -scheme "$scheme" \
+    -configuration Debug \
+    -destination 'generic/platform=iOS' \
+    CODE_SIGNING_ALLOWED=NO \
+    build
+done
+```
+
+### Automated coverage
+
+- `PhotoViewportTests`: Fit never enlarges small images; 100% maps one image
+  pixel to one display pixel; repeated Fit / 100% transitions; double tap from
+  Fit and back; pinch clamping, snapping to Fit and 100%, and keeping the pan
+  offset inside the image edges; resize reclamping.
+- `InspectorPresentationStateTests`: column preference in regular width, sheet
+  only on request in compact width, nothing without a selection, size-class
+  changes in both directions, sheet dismissal, and repeated toggling.
+- `LibraryBrowsingPhaseTests`: no folder, unavailable folder, indexing, empty,
+  ready, and a rescan that keeps the grid visible.
+
+### Affected-state matrix
+
+| Dimension | States to consider |
+| --- | --- |
+| Width | iPad regular, iPad compact (Split View, Slide Over, narrow Stage Manager window), iPhone compact, iPhone Duo inner regular, regular <-> compact while an image is selected or open |
+| Selection | none, first tap, different item, same item, double tap (regular iPad), tap opens detail (compact and Duo), context menu Open and Share |
+| Inspector | column shown and hidden, preference after relaunch, sheet requested, sheet dismissed by swipe and by Done, selection cleared, width change while the sheet is up |
+| Library | no folder, Link Folder, unavailable -> Try Again, unavailable -> Replace Folder, indexing, empty, ready, Remove Folder while browsing |
+| Detail | Fit, 100%, pinch to custom scale, double tap in and out, drag to each edge, rotation and resize, load failure -> Try Again, Share |
+| Accessibility | VoiceOver cell actions (activate, Open), canvas zoom and scroll actions, Dynamic Type, Reduce Motion, Reduce Transparency, Increase Contrast |
+
+Repeat each interaction at least twice without relaunching, as for the Mac
+app. There are no iPad or iPhone UI tests yet; until there are, every row above
+needs manual verification on a simulator or device, and the handoff must list
+the rows that were not exercised.
 
 ## Automated test expectations
 
