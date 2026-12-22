@@ -27,6 +27,23 @@ Before merging a visual change, verify that:
 5. The layout still feels native at minimum, ideal, and expanded window widths.
 6. Navigation, selection, and keyboard behavior still match the rules below.
 
+## Cross-Platform Consistency (Mac, iPad, iPhone)
+
+The iPad and iPhone apps share their UI in `MicroficheMobile/` and their state logic in `Packages/MicroficheCore`. They follow the Mac rules in this document and adapt only where a platform's input or presentation conventions differ, as the HIG recommends. Visual tokens in `MicroficheMobile/MobileDesign.swift` mirror `Microfiche/Views/LiquidGlassDesign.swift`; change them together.
+
+| Area | Shared rule | Platform adaptation |
+|------|-------------|---------------------|
+| Structure | Sidebar → library canvas → detail, with a trailing inspector, built from `NavigationSplitView` and `.inspector`. | iPhone Duo's inner display shows detail as a third column (Mail-style, per the iPhone Duo HIG). Compact width shows one column at a time. |
+| Sidebar | Native sidebar region; current location shown selected; offline folders show "Unavailable"; Remove Folder lives in the row's context menu. Never title a view with the app name. | Mac keeps its custom section stack. iOS uses a sidebar `List` titled "Library" with a "Folders" section, and links one folder (Link Folder / Replace Folder). |
+| Selection | Accent fill plus crisp stroke; 6pt tiles inside 8pt chrome; stronger under Increase Contrast (`contentSelectionChrome`). | — |
+| Opening images | Regular-width iPad matches Mac: tap or click selects and the inspector follows; double tap or double-click opens. | Where a tap should show the image (compact width, or iPhone Duo with a detail column), a tap opens it. VoiceOver and the context menu expose Open everywhere. |
+| Thumbnails | Whole image fitted in a square tile; continuous 80–180pt slider between `photo` and `photo.fill` symbols, labeled "Thumbnail size". | Principal toolbar slot in regular width, with the shared background hidden on 26. Bottom toolbar in compact width. |
+| Inspector | "Show Info" / "Hide Info", disabled without a selection. Library inspector starts closed and detail inspector starts open; both are remembered (`libraryMetadataInspectorPresented`, `detailMetadataPresented`). Sections: header, File Info, Technical. | Trailing column (`sidebar.right`) in regular width; resizable sheet (`info.circle`) in compact width. Finder labels, tags, and comments are edited on Mac only. |
+| Detail | Title is the file name. Info and Share are grouped in the trailing toolbar. Fit / 100% use the same scale math (`ImageViewport` on Mac, `PhotoViewport` on iOS). The canvas extends under sidebar and inspector glass with `backgroundExtensionEffect` unless Reduce Transparency is on. | Touch adds pinch, double-tap zoom, and VoiceOver zoom and scroll actions. Mac keeps Reveal in Finder and Copy Path in More. |
+| Empty and recovery states | "No images yet", "Image Unavailable", and Try Again for unavailable locations. | Mobile adds Link a Folder to the empty canvas because the sidebar can be off screen. |
+| Motion and materials | `MicroficheMotion` tokens, removed under Reduce Motion. No custom backgrounds on sidebars, inspectors, or toolbars; matte canvas (`controlBackgroundColor` on Mac, `systemBackground` on iOS). | — |
+| Continuity | Size-class changes (folding, unfolding, Split View, Slide Over) keep the selected image, thumbnail size, and inspector preference. | — |
+
 ---
 
 ## Overview
@@ -227,3 +244,4 @@ Disable animations while the grid size slider is dragging. Prefer `MicroficheMot
 ## Future Enhancements
 
 - Retire or wire unused helpers (`microficheToolbarChrome`, `sidebarSelectionBackground`) deliberately
+- Bring Mac features to iPad and iPhone: search, filter, and sort; List view; Contact Sheets; Finder label, tag, and comment editing; multiple linked folders

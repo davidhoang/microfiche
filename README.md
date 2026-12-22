@@ -25,11 +25,15 @@ Open `Microfiche.xcodeproj` in Xcode and run the **Microfiche** scheme on macOS.
 
 ### iPad (preview)
 
-The **MicrofichePad** scheme is an early iPad slice: link one folder from Files, browse a grid in place, open detail with pinch-to-zoom, and inspect EXIF in a trailing inspector on regular width. Shared types and folder bookmarks live in the local Swift package `Packages/MicroficheCore`.
+The **MicrofichePad** scheme is an early iPad slice: link one folder from Files, browse a grid in place, open a focused detail view with the same Fit / 100% inspection model as the Mac, and show File Info and Technical metadata in a trailing inspector (a sheet in compact width). Shared types, folder bookmarks, and platform-neutral state such as the photo viewport and inspector presentation live in the local Swift package `Packages/MicroficheCore`.
 
 ### iPhone Duo (preview)
 
-The **MicrofichePhone** scheme targets iPhone Duo using size classes (compact outer display, regular inner): library sidebar, photo grid, and detail column expand together when space allows, following Apple’s [Designing for iPhone Duo](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo) guidance. Grid, detail, and indexer code is shared in `MicroficheMobile/`.
+The **MicrofichePhone** scheme targets iPhone Duo using size classes (compact outer display, regular inner): library sidebar, photo grid, and detail column expand together when space allows, following Apple’s [Designing for iPhone Duo](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo) guidance. Sidebar, grid, detail, inspector, and indexer code is shared in `MicroficheMobile/`.
+
+### Cross-platform consistency
+
+Mac, iPad, and iPhone share one vocabulary: a **Library** sidebar with a **Folders** section, fitted thumbnails with the same selection chrome, an **Info** inspector with the same sections and copy, and Fit / 100% photo inspection. Platform differences follow the Human Interface Guidelines (for example, a sheet inspector in compact width and touch gestures instead of pointer shortcuts). See [Cross-Platform Consistency](design.md#cross-platform-consistency-mac-ipad-iphone) in `design.md` for the full table and the features that remain Mac-only.
 
 Before changing user-visible behavior, read [TESTING.md](TESTING.md). A successful build verifies compilation only; interaction changes must also cover every affected state and transition, including repeated use without relaunching. Repository-wide contributor rules are in [AGENTS.md](AGENTS.md).
 

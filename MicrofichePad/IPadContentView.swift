@@ -2,198 +2,151 @@ import MicroficheCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-private enum FolderLinkIntent {
-  case link
-  case replace
-}
-
+/// iPad shell: sidebar and library canvas in a split view, with image detail
+/// pushed on the canvas stack and an inspector that follows the selection,
+/// matching the Mac window structure.
 struct IPadContentView: View {
   @EnvironmentObject private var library: MobileLibraryModel
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   @State private var selectedImageID: UUID?
   @State private var navigationPath: [UUID] = []
-  @State private var isInspectorColumnPresented = true
-  @State private var isInspectorSheetPresented = false
+  @State private var sidebarSelection: UUID?
+  @State private var preferredCompactColumn = NavigationSplitViewColumn.sidebar
   @State private var isFolderImporterPresented = false
-  @State private var folderLinkIntent: FolderLinkIntent = .link
-  @State private var thumbnailSize: CGFloat = 120
+  @State private var thumbnailSize = GridThumbnailSizing.regularDefault
+  @PersistedInspectorState("libraryMetadataInspectorPresented", prefersColumnByDefault: false)
+  private var libraryInspector
+
+  private var isCompact: Bool { horizontalSizeClass == .compact }
 
   private var selectedImage: ImageFile? {
     guard let selectedImageID else { return nil }
     return library.images.first { $0.id == selectedImageID }
   }
 
+  /// Like the Mac library inspector, this one steps aside while detail is open;
+  /// the detail view has its own.
+  private var hasInspectableSelection: Bool {
+    selectedImage != nil && navigationPath.isEmpty
+  }
+
   var body: some View {
-    NavigationSplitView {
-      sidebar
+    NavigationSplitView(preferredCompactColumn: $preferredCompactColumn) {
+      MobileLibrarySidebar(
+        folder: library.storage.linkedFolder,
+        selection: $sidebarSelection,
+        onLinkFolder: presentFolderImporter,
+        onRemoveFolder: { library.removeLinkedFolder() }
+      )
     } detail: {
-      detailColumn
+      NavigationStack(path: $navigationPath) {
+        libraryCanvas
+          .navigationTitle(library.storage.linkedFolder?.displayName ?? "Photos")
+          .navigationDestination(for: UUID.self) { imageID in
+            if let file = library.images.first(where: { $0.id == imageID }) {
+              MobilePhotoDetailScreen(file: file)
+            } else {
+              MobileImageUnavailableView()
+            }
+          }
+      }
     }
     .navigationSplitViewStyle(.balanced)
+    .onAppear(perform: syncSidebarSelection)
     .onChange(of: library.storage.linkedFolder?.id) { _, _ in
       resetBrowsingState()
+      syncSidebarSelection()
     }
-    .onChange(of: horizontalSizeClass) { _, newValue in
-      if newValue == .regular {
-        isInspectorSheetPresented = false
+    .onChange(of: sidebarSelection) { _, newSelection in
+      if newSelection != nil {
+        preferredCompactColumn = .detail
       }
+    }
+    .onChange(of: preferredCompactColumn) { _, column in
+      // Returning to the sidebar in compact width clears the row so tapping it
+      // again navigates forward.
+      if isCompact, column == .sidebar {
+        sidebarSelection = nil
+      }
+    }
+    .onChange(of: horizontalSizeClass) { _, _ in
+      libraryInspector.sizeClassChanged()
+      if !isCompact {
+        syncSidebarSelection()
+      }
+    }
+    .onChange(of: selectedImageID) { _, newID in
+      libraryInspector.selectionChanged(hasSelection: newID != nil)
     }
     .fileImporter(
       isPresented: $isFolderImporterPresented,
       allowedContentTypes: [.folder],
       allowsMultipleSelection: false
     ) { result in
-      switch result {
-      case .success(let urls):
-        guard let url = urls.first else { return }
-        linkImportedFolder(url)
-      case .failure:
-        break
-      }
-    }
-  }
-
-  private var sidebar: some View {
-    List {
-      Section("Library") {
-        if let folder = library.storage.linkedFolder {
-          Label(folder.displayName, systemImage: folder.isAvailable ? "folder" : "folder.badge.questionmark")
-            .accessibilityLabel("Linked folder \(folder.displayName)")
-        } else {
-          ContentUnavailableView(
-            "No folder linked",
-            systemImage: "folder.badge.plus",
-            description: Text("Choose a folder from Files to browse photos in place.")
-          )
-        }
-      }
-
-    }
-    .navigationTitle("Microfiche")
-    .toolbar {
-      ToolbarItem(placement: .primaryAction) {
-        Button("Link Folder", systemImage: "folder.badge.plus") {
-          folderLinkIntent = .link
-          isFolderImporterPresented = true
-        }
-        .disabled(library.storage.linkedFolder != nil)
-      }
-      if library.storage.linkedFolder != nil {
-        ToolbarItem(placement: .automatic) {
-          Button("Replace Folder", systemImage: "arrow.triangle.2.circlepath") {
-            folderLinkIntent = .replace
-            isFolderImporterPresented = true
-          }
-        }
+      if case .success(let urls) = result, let url = urls.first {
+        library.linkImportedFolder(url)
       }
     }
   }
 
   @ViewBuilder
-  private var detailColumn: some View {
-    if library.storage.resolvedFolderURL == nil {
-      ContentUnavailableView(
-        "Link a folder",
-        systemImage: "photo.on.rectangle.angled",
-        description: Text("Microfiche reads your photos where they already live.")
+  private var libraryCanvas: some View {
+    let phase = library.browsingPhase
+    if phase == .ready {
+      IPadGridView(
+        images: library.images,
+        selectedImageID: $selectedImageID,
+        thumbnailSize: thumbnailSize,
+        tapOpensDetail: isCompact,
+        onOpenDetail: { navigationPath.append($0) }
       )
-    } else if library.isScanning {
-      ProgressView("Indexing photos…")
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    } else if library.images.isEmpty {
-      ContentUnavailableView(
-        "No images yet",
-        systemImage: "photo",
-        description: Text("This folder does not contain supported image types.")
-      )
-    } else {
-      NavigationStack(path: $navigationPath) {
-        IPadGridView(
-          images: library.images,
-          selectedImageID: $selectedImageID,
-          thumbnailSize: thumbnailSize,
-          onOpenDetail: { id in
-            navigationPath.append(id)
+      .toolbar {
+        ThumbnailSizeToolbarItem(size: $thumbnailSize, isCompact: isCompact)
+        ToolbarItem(placement: .primaryAction) {
+          InspectorToggleButton(
+            isPresented: libraryInspector.isPresented(
+              isCompact: isCompact,
+              hasSelection: hasInspectableSelection
+            ),
+            isEnabled: selectedImage != nil,
+            isCompact: isCompact,
+            identifier: "inspector.toggle"
+          ) {
+            libraryInspector.toggle(isCompact: isCompact, hasSelection: selectedImage != nil)
           }
-        )
-        .navigationTitle(library.storage.linkedFolder?.displayName ?? "Library")
-        .navigationDestination(for: UUID.self) { imageID in
-          if let file = library.images.first(where: { $0.id == imageID }) {
-            IPadImageDetailView(file: file)
-          } else {
-            ContentUnavailableView("Image unavailable", systemImage: "photo")
-          }
-        }
-        .toolbar {
-          ToolbarItemGroup(placement: .principal) {
-            Slider(value: $thumbnailSize, in: 80 ... 180, step: 4)
-              .frame(maxWidth: 200)
-          }
-          ToolbarItem(placement: .topBarTrailing) {
-            Button {
-              toggleInspector()
-            } label: {
-              Label("Info", systemImage: "sidebar.right")
-            }
-          }
-        }
-        .modifier(
-          IPadInspectorPresentation(
-            horizontalSizeClass: horizontalSizeClass,
-            isInspectorColumnPresented: $isInspectorColumnPresented,
-            selectedImage: selectedImage
-          )
-        )
-        .sheet(isPresented: compactInspectorSheetBinding) {
-          NavigationStack {
-            IPadInspectorView(file: selectedImage)
-              .navigationTitle("Info")
-              .navigationBarTitleDisplayMode(.inline)
-              .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                  Button("Done") {
-                    isInspectorSheetPresented = false
-                  }
-                }
-              }
-          }
-          .presentationDetents([.medium, .large])
         }
       }
+      .microficheInspector(
+        isCompact: isCompact,
+        hasSelection: hasInspectableSelection,
+        state: $libraryInspector
+      ) {
+        IPadInspectorView(file: selectedImage)
+      }
+    } else {
+      MobileLibraryStateView(
+        phase: phase,
+        onLinkFolder: presentFolderImporter,
+        onRetry: { library.retryLinkedFolder() }
+      )
     }
   }
 
-  private var compactInspectorSheetBinding: Binding<Bool> {
-    Binding(
-      get: {
-        horizontalSizeClass == .compact && isInspectorSheetPresented
-      },
-      set: { isInspectorSheetPresented = $0 }
-    )
+  private func presentFolderImporter() {
+    isFolderImporterPresented = true
   }
 
-  private func toggleInspector() {
-    if horizontalSizeClass == .compact {
-      isInspectorSheetPresented.toggle()
-    } else {
-      isInspectorColumnPresented.toggle()
+  private func syncSidebarSelection() {
+    let folderID = library.storage.linkedFolder?.id
+    sidebarSelection = folderID
+    if folderID == nil {
+      preferredCompactColumn = .sidebar
     }
   }
 
   private func resetBrowsingState() {
     selectedImageID = nil
     navigationPath = []
-  }
-
-  private func linkImportedFolder(_ url: URL) {
-    let accessed = url.startAccessingSecurityScopedResource()
-    defer {
-      if accessed {
-        url.stopAccessingSecurityScopedResource()
-      }
-    }
-    _ = folderLinkIntent
-    library.adoptLinkedFolder(url)
   }
 }
